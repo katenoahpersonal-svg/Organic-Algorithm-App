@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clover — your lucky patch of internet</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍀</text></svg>">
+<style>
+  :root{
+    --bg:#0b0f0c; --panel:#141a15; --text:#eef3ee; --dim:#9db0a0;
+    --leaf:#5dd39e; --line:#26302a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(1200px 800px at 70% -10%, #16211a, #070908);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--text);
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+
+  #phone{
+    position:relative; width:min(430px,100vw); height:min(100dvh,860px);
+    background:var(--bg); overflow:hidden; border-radius:32px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 0 1px #2a352c;
+  }
+  @media (max-width:480px){ #phone{border-radius:0;width:100vw;height:100dvh} }
+
+  /* ---------- top bar ---------- */
+  #topbar{
+    position:absolute; top:0; left:0; right:0; z-index:6;
+    display:flex; align-items:center; gap:10px; padding:12px 14px;
+    background:linear-gradient(#0b0f0cd9,#0b0f0c00);
+  }
+  .logo{font-weight:800; font-size:17px; letter-spacing:.3px; display:flex; align-items:center; gap:7px}
+  .logomark{display:inline-flex}
+  .logo .logomark svg{width:22px; height:22px}
+  .obhero .logomark svg{width:58px; height:58px}
+  #whoami{margin-left:auto; color:var(--dim); font-size:12px}
+  #gear{font-size:19px; padding:2px}
+
+  #filterpill{
+    position:absolute; top:54px; left:14px; z-index:6; display:none; align-items:center; gap:8px;
+    background:#000a; border:1px solid var(--leaf); color:var(--leaf);
+    border-radius:999px; padding:6px 12px; font-size:12px; backdrop-filter:blur(6px);
+  }
+  #filterpill button{font-size:13px; color:var(--leaf)}
+
+  /* ---------- feed ---------- */
+  #feed{position:absolute; inset:0; overflow-y:auto; scroll-snap-type:y mandatory; scrollbar-width:none}
+  #feed::-webkit-scrollbar{display:none}
+  .post{position:relative; height:100%; scroll-snap-align:start; scroll-snap-stop:always; overflow:hidden; content-visibility:auto; contain-intrinsic-size:auto 100%}
+  .scene{position:absolute; inset:0;
+    background:
+      radial-gradient(60% 50% at 70% 20%, hsl(var(--hue) 60% 22% / .8), transparent 70%),
+      radial-gradient(50% 60% at 20% 80%, hsl(calc(var(--hue) + 50) 50% 18% / .7), transparent 70%),
+      linear-gradient(170deg, hsl(var(--hue) 35% 12%), #070a08 75%);
+  }
+  .blob{position:absolute; border-radius:50%; filter:blur(28px); opacity:.45; animation:drift 14s ease-in-out infinite alternate}
+  @keyframes drift{to{transform:translate(30px,-40px) scale(1.15)}}
+  .poster{
+    position:absolute; left:50%; top:40%; transform:translate(-50%,-50%);
+    font-size:110px; filter:drop-shadow(0 12px 40px hsl(var(--hue) 70% 30% / .8));
+    animation:bob 5s ease-in-out infinite;
+  }
+  @keyframes bob{50%{transform:translate(-50%,-54%)}}
+  .sprite{position:absolute; animation:floaty ease-in-out infinite}
+  @keyframes floaty{from,to{transform:translateY(14px)}50%{transform:translateY(-14px)}}
+  .shade{position:absolute; left:0; right:0; bottom:0; height:48%; background:linear-gradient(#0000,#000d)}
+  @media (prefers-reduced-motion:reduce){ .blob,.poster,.sprite{animation:none} }
+
+  .meta{position:absolute; left:14px; right:76px; bottom:72px; z-index:3}
+  .byline{display:flex; align-items:center; gap:8px; font-size:14px}
+  .who{display:flex; align-items:center; gap:8px; color:inherit}
+  .avatar{width:34px; height:34px; border-radius:50%; flex:none; background:#ffffff14; display:grid; place-items:center; font-size:17px; border:1px solid #ffffff2a}
+  .followbtn{border:1px solid var(--leaf); color:var(--leaf); border-radius:999px; padding:2px 10px; font-size:12px; flex:none}
+  .followbtn.on{background:var(--leaf); color:#06130c; font-weight:600}
+  .caption{font-size:14px; line-height:1.45; color:#e8f0e9; margin:8px 0 6px; text-shadow:0 1px 8px #000a}
+  .tags{display:flex; gap:10px; font-size:12px; color:var(--dim); flex-wrap:wrap; margin-top:4px}
+  .tagrow .t{color:var(--leaf)}
+
+  .rail{position:absolute; right:10px; bottom:84px; z-index:3; display:flex; flex-direction:column; gap:14px; align-items:center}
+  .rail button{display:flex; flex-direction:column; align-items:center; gap:2px}
+  .rail .ic{font-size:24px; line-height:1}
+  .pavatar{position:relative; width:46px; height:46px; border-radius:50%; background:#ffffff14; border:2px solid #ffffffc9; display:grid; place-items:center; font-size:22px; margin-bottom:4px}
+  .qbadge{position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); width:17px; height:17px; border-radius:50%; background:var(--leaf); color:#06130c; font-size:11px; font-weight:800; font-style:normal; display:grid; place-items:center}
+  .rail .heart{color:#cfd9d1}
+  .rail .liked .heart{color:#ff5c7a}
+  .rail .pin{filter:grayscale(1) opacity(.75)}
+  .rail .saved .pin{filter:none}
+  .rail .saved span:last-child{color:var(--leaf)}
+  .rail button span:last-child{font-size:11px; color:var(--dim)}
+
+  /* display preferences */
+  #phone.no-tags .tagrow{display:none}
+  #phone.no-views .views{display:none}
+  #phone.no-counts .cnt{display:none}
+
+  /* ---------- bottom nav ---------- */
+  #tabbar{
+    position:absolute; left:0; right:0; bottom:0; z-index:8; display:flex;
+    background:linear-gradient(#0b0f0c00,#0b0f0cd9 30%,#0b0f0c 70%);
+    padding:10px 0 12px;
+  }
+  .tab{flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; color:var(--dim)}
+  .tab .tic{font-size:20px; line-height:1; filter:grayscale(1) opacity(.6)}
+  .tab.on{color:var(--leaf)}
+  .tab.on .tic{filter:none}
+
+  /* ---------- pages (search / profile) ---------- */
+  .page{position:absolute; inset:0; z-index:7; background:var(--bg); display:none; flex-direction:column; overflow-y:auto; padding:18px 16px 92px}
+  .page.on{display:flex}
+  .pagetitle{font-size:20px; font-weight:800; margin:0 0 6px}
+  #searchbox{
+    background:#ffffff0a; border:1px solid var(--line); border-radius:12px;
+    padding:12px; color:var(--text); font-size:14px; outline:none; width:100%; margin:8px 0 2px;
+  }
+  #searchbox:focus{border-color:var(--leaf)}
+  .postrow{display:flex; gap:10px; align-items:center; width:100%; text-align:left; padding:9px 10px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; background:#ffffff06; font-size:13px; line-height:1.4}
+  .postrow .avatar{font-size:15px}
+  .ccmain{display:flex; gap:10px; align-items:center; flex:1; text-align:left; min-width:0}
+
+  .profhead{position:relative; text-align:center; padding-top:6px}
+  .profgear{position:absolute; right:0; top:0; font-size:19px}
+  .backbtn{align-self:flex-start; font-size:22px; color:var(--dim); padding:0 6px 6px 0}
+  .bigavatar{width:84px; height:84px; border-radius:50%; background:#ffffff12; border:1px solid #ffffff2a; display:grid; place-items:center; font-size:40px; margin:0 auto 8px}
+  .bigavatar svg{width:48px; height:48px}
+  .stats{display:flex; justify-content:center; gap:28px; margin:14px 0 4px}
+  .stats b{display:block; font-size:16px; text-align:center}
+  .stats span{font-size:11px; color:var(--dim)}
+  .bio{font-size:13px; color:var(--dim); margin:8px auto 0; max-width:85%; cursor:pointer; line-height:1.5}
+  #bioinput{background:#ffffff0a; border:1px solid var(--line); border-radius:10px; padding:8px 10px; color:var(--text); font-size:13px; outline:none; flex:1}
+  .ptabs{display:flex; border-bottom:1px solid var(--line); margin-top:14px}
+  .ptab{flex:1; padding:10px; font-size:13px; color:var(--dim); border-bottom:2px solid transparent}
+  .ptab.on{color:var(--leaf); border-bottom-color:var(--leaf)}
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:10px}
+  .tile{position:relative; aspect-ratio:3/4; border-radius:8px; overflow:hidden; display:grid; place-items:center;
+    background:linear-gradient(160deg, hsl(var(--hue) 45% 22%), hsl(var(--hue) 40% 10%));}
+  .temoji{font-size:34px; filter:drop-shadow(0 4px 12px #0009)}
+  .tlikes{position:absolute; left:6px; bottom:5px; font-size:10px; color:#fffc; text-shadow:0 1px 4px #000}
+  .gridempty{grid-column:1/-1; color:var(--dim); font-size:13px; line-height:1.6; padding:18px 6px; text-align:center}
+
+  /* ---------- sheets, pill, toast ---------- */
+  #scrim{position:absolute; inset:0; background:#000a; opacity:0; pointer-events:none; transition:.25s; z-index:10}
+  #scrim.on{opacity:1; pointer-events:auto}
+  .sheet{
+    position:absolute; left:0; right:0; bottom:0; z-index:11;
+    background:var(--panel); border-top:1px solid var(--line); border-radius:22px 22px 0 0;
+    padding:18px 18px 26px; max-height:78%; overflow-y:auto;
+    transform:translateY(105%); transition:transform .3s cubic-bezier(.2,.8,.2,1);
+  }
+  .sheet.open{transform:none}
+  .sheet h3{margin:0 0 2px; font-size:16px}
+  .sheet h4, .page h4{margin:18px 0 8px; font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.12em}
+  .sub{color:var(--dim); font-size:12px; line-height:1.5; margin:4px 0 12px}
+  .sub2{color:var(--dim); font-size:11px; line-height:1.5}
+  .whyrow{margin:2px 0}
+  .rowline{display:flex; align-items:center; gap:8px; padding:7px 0 4px; font-size:13px}
+  .rowline .pts{margin-left:auto; font-variant-numeric:tabular-nums; font-weight:700}
+  .rowline.total{border-top:2px solid var(--line); margin-top:8px; font-weight:800; font-size:14px}
+  .bar{height:4px; border-radius:4px; background:var(--leaf)}
+  .never{margin-top:14px; padding:10px 12px; border:1px dashed var(--line); border-radius:12px; font-size:12px; color:var(--dim); line-height:1.55}
+
+  .sliderrow{display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:13px; margin:10px 0}
+  .sliderrow input{grid-column:1/-1; width:100%; accent-color:var(--leaf); margin:0}
+  .sliderrow output{color:var(--leaf); font-weight:700; font-variant-numeric:tabular-nums}
+  .switchrow{display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; padding:9px 0; border-bottom:1px solid #ffffff0a; cursor:pointer}
+  .switchrow input{accent-color:var(--leaf); width:18px; height:18px; margin:0}
+
+  .chips{display:flex; flex-wrap:wrap; gap:10px; margin:14px 0}
+  .chip{border:1px solid var(--line); border-radius:999px; padding:9px 14px; font-size:14px; color:var(--dim); background:#ffffff08}
+  .chip.on{border-color:var(--leaf); color:var(--leaf); background:#5dd39e1a}
+  #resetbtn{margin-top:12px; border-color:#7a3322; color:#ff9a85}
+
+  .creatorcard{display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:14px; margin-bottom:8px; background:#ffffff06}
+  .creatorcard > div{flex:1; min-width:0}
+
+  #rerank{
+    position:absolute; left:50%; transform:translateX(-50%); bottom:74px; z-index:7; display:none;
+    background:var(--leaf); color:#06130c; font-weight:700; border-radius:999px;
+    padding:11px 18px; font-size:13px; box-shadow:0 8px 30px #000c;
+  }
+  #toast{
+    position:absolute; left:50%; transform:translateX(-50%) translateY(10px); bottom:126px; z-index:20;
+    background:#0e1410f0; border:1px solid var(--line); color:var(--text);
+    padding:10px 14px; border-radius:12px; font-size:13px; line-height:1.4;
+    max-width:86%; text-align:center; opacity:0; transition:.3s; pointer-events:none;
+  }
+  #toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  /* ---------- onboarding & signup ---------- */
+  #onboard{position:absolute; inset:0; z-index:30; background:linear-gradient(180deg,#0d1410,#080b09); padding:30px 22px; overflow-y:auto}
+  .obstep{display:none; flex-direction:column; min-height:100%}
+  .obstep.on{display:flex}
+  .obhero{font-size:44px}
+  #onboard h1{margin:6px 0 4px; font-size:30px; letter-spacing:.5px}
+  .tagline{color:var(--dim); font-size:14px; line-height:1.5; margin:0 0 18px}
+  #onboard h2{font-size:19px; margin:0 0 2px}
+  .cta{margin-top:18px; background:var(--leaf); color:#06130c; font-weight:800; border-radius:14px; padding:14px; font-size:15px}
+  .cta:disabled{opacity:.35; cursor:not-allowed}
+
+  .field{display:flex; flex-direction:column; gap:5px; margin:9px 0}
+  .field label{font-size:12px; color:var(--dim)}
+  .field input{background:#ffffff0a; border:1px solid var(--line); border-radius:12px; padding:12px; color:var(--text); font-size:14px; outline:none; width:100%}
+  .field input:focus{border-color:var(--leaf)}
+  .hp{position:absolute; left:-9999px; top:-9999px; opacity:0; height:0; width:0}
+  .err{color:#ff9a85; font-size:12px; min-height:17px; margin:4px 0 0}
+  .grid9{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0}
+  .gcell{font-size:26px; padding:12px 0; border:1px solid var(--line); border-radius:12px; background:#ffffff06}
+  .gcell.sel{border-color:var(--leaf); background:#5dd39e1a}
+  #powbox{display:none; margin-top:12px; padding:12px; border:1px dashed var(--line); border-radius:12px; font-size:12px; color:var(--dim); line-height:1.6}
+  #powbox b{color:var(--leaf)}
+  .serverlist{margin-top:16px; padding:10px 12px; border:1px dashed var(--line); border-radius:12px; font-size:12px; color:var(--dim); line-height:1.7}
+</style>
+</head>
+<body>
+<div id="phone">
+  <header id="topbar">
+    <div class="logo"><span class="logomark"></span>Clover</div>
+    <span id="whoami"></span>
+    <button id="gear" aria-label="Settings">⚙️</button>
+  </header>
+
+  <div id="filterpill"><span id="filterlabel"></span><button id="filterclear" aria-label="Clear hashtag filter">✕</button></div>
+
+  <main id="feed" aria-label="Feed"></main>
+
+  <button id="rerank">🍀 Inputs changed — re-rank feed</button>
+
+  <!-- search page -->
+  <div class="page" id="searchpage" aria-label="Search">
+    <h2 class="pagetitle">Search</h2>
+    <input id="searchbox" placeholder="Search people, hashtags, posts…" autocomplete="off">
+    <p class="sub">No trending tab, no suggested rabbit holes — search is a tool, not a trap.</p>
+    <div id="searchresults"></div>
+  </div>
+
+  <!-- profile page -->
+  <div class="page" id="profilepage" aria-label="Profile"></div>
+
+  <nav id="tabbar" aria-label="Navigation">
+    <button class="tab on" data-page="home"><span class="tic">🏠</span><span>Home</span></button>
+    <button class="tab" data-page="search"><span class="tic">🔍</span><span>Search</span></button>
+    <button class="tab" data-page="profile"><span class="tic">👤</span><span>You</span></button>
+  </nav>
+
+  <div id="scrim"></div>
+  <div class="sheet" id="whysheet" aria-label="Why you're seeing this"></div>
+  <div class="sheet" id="settingssheet" aria-label="Settings"></div>
+  <div id="toast" role="status"></div>
+
+  <div id="onboard">
+    <!-- step 0: bot-proof signup -->
+    <div class="obstep on" id="ob0">
+      <div class="obhero"><span class="logomark"></span></div>
+      <h1>Clover</h1>
+      <p class="tagline">Your lucky patch of internet. The feed you expect, none of the machinery you left behind — and a front door that bots genuinely hate.</p>
+      <h2>Create your account</h2>
+      <form id="signupform" novalidate>
+        <div class="field"><label for="f-name">Display name</label><input id="f-name" autocomplete="off" maxlength="40"></div>
+        <div class="field"><label for="f-handle">Handle (a–z, 0–9, dots, 3–20 chars)</label><input id="f-handle" autocomplete="off" maxlength="20" spellcheck="false"></div>
+        <div class="field"><label for="f-email">Email</label><input id="f-email" type="email" autocomplete="off"></div>
+        <div class="field"><label for="f-pass">Password (8+ characters — demo: never stored)</label><input id="f-pass" type="password"></div>
+        <!-- honeypot: invisible to humans, irresistible to dumb bots -->
+        <div class="hp" aria-hidden="true"><label>Website<input id="f-website" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <h4 style="margin:14px 0 2px;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em">Human check</h4>
+        <p class="sub" style="margin-bottom:4px">Tap the three growing things. 🍀</p>
+        <div class="grid9" id="grid9"></div>
+        <p class="err" id="sperr"></p>
+        <button class="cta" id="signupbtn" type="submit" style="width:100%">Create account</button>
+        <div id="powbox">🌱 <b>Planting your proof-of-work…</b><br>Your device is solving a small math puzzle (SHA-256, difficulty 2¹⁵). One account is a blink; ten thousand is a server farm bill. Tries: <b id="powcount">0</b></div>
+        <div class="serverlist"><b>Also enforced server-side in the full build:</b><br>✓ email verification link &nbsp;·&nbsp; ✓ one signup per IP per 24h &nbsp;·&nbsp; ✓ signup velocity + disposable-email blocking &nbsp;·&nbsp; ✓ new-account posting limits</div>
+      </form>
+    </div>
+    <!-- step 1: interests -->
+    <div class="obstep" id="ob1">
+      <h2>Pick at least 3 interests</h2>
+      <p class="sub">These are the only "signals" Clover will ever have about you. Change them anytime.</p>
+      <div class="chips" id="obchips"></div>
+      <button class="cta" id="ob1next" disabled>Continue</button>
+    </div>
+    <!-- step 2: follows -->
+    <div class="obstep" id="ob2">
+      <h2>Follow a few humans</h2>
+      <p class="sub">People you follow always outrank strangers. No account gets boosted for being loud.</p>
+      <div id="obcreators"></div>
+      <button class="cta" id="ob2start">Grow my feed 🍀</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Clover — a natural feed. Ranking = follows + your declared
+   interests + freshness. That's the whole algorithm; tap a
+   creator's picture in the rail to audit any post's rank.
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+/* Brand mark: a four-leaf clover whose leaves are hearts.
+   Stem drawn first so the leaves sit on top of it. */
+const LOGO_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Clover logo"><defs><linearGradient id="cloverg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7de8b4"/><stop offset="1" stop-color="#2e9d6e"/></linearGradient></defs><path d="M50 58 Q 57 76 46 92" fill="none" stroke="#2e9d6e" stroke-width="6" stroke-linecap="round"/><g transform="rotate(45 50 50)" fill="url(#cloverg)"><path transform="translate(50 50)" d="M0 0 C-12 -10 -22 -22 -12 -30 C-4 -36 0 -28 0 -22 C0 -28 4 -36 12 -30 C22 -22 12 -10 0 0 Z"/><path transform="translate(50 50) rotate(90)" d="M0 0 C-12 -10 -22 -22 -12 -30 C-4 -36 0 -28 0 -22 C0 -28 4 -36 12 -30 C22 -22 12 -10 0 0 Z"/><path transform="translate(50 50) rotate(180)" d="M0 0 C-12 -10 -22 -22 -12 -30 C-4 -36 0 -28 0 -22 C0 -28 4 -36 12 -30 C22 -22 12 -10 0 0 Z"/><path transform="translate(50 50) rotate(270)" d="M0 0 C-12 -10 -22 -22 -12 -30 C-4 -36 0 -28 0 -22 C0 -28 4 -36 12 -30 C22 -22 12 -10 0 0 Z"/></g></svg>`;
+document.querySelectorAll('.logomark').forEach(el => el.innerHTML = LOGO_SVG);
+const KEY = 'clover-state-v1';
+const DEFAULT_W = { follow: 50, interest: 20, recency: 40, half: 12 };
+const DEFAULT_DISPLAY = { showTags: true, showViews: true, showCounts: true };
+
+const TOPICS = {
+  ceramics:  { label:'ceramics',    e:'🏺', hue:25  },
+  hiking:    { label:'hiking',      e:'🥾', hue:130 },
+  cooking:   { label:'cooking',     e:'🍜', hue:15  },
+  synth:     { label:'synth music', e:'🎹', hue:280 },
+  film:      { label:'filmmaking',  e:'🎬', hue:210 },
+  gardening: { label:'gardening',   e:'🌱', hue:100 },
+  streetart: { label:'street art',  e:'🎨', hue:330 },
+  astronomy: { label:'astronomy',   e:'🔭', hue:240 },
+};
+
+const CREATORS = {
+  'clay.by.mara':    { name:'Mara Chen',    topics:['ceramics'],  e:'🏺' },
+  'trailmix.tom':    { name:'Tom Okafor',   topics:['hiking'],    e:'🥾' },
+  'midnight.noodles':{ name:'Ren Ito',      topics:['cooking'],   e:'🍜' },
+  'synthgarden':     { name:'Lex Vega',     topics:['synth'],     e:'🎹' },
+  'frame.by.frame':  { name:'Ada Kowalski', topics:['film'],      e:'🎬' },
+  'rooftop.roots':   { name:'Sam Adeyemi',  topics:['gardening'], e:'🌱' },
+  'wheatpaste.wren': { name:'Wren Delgado', topics:['streetart'], e:'🎨' },
+  'backyard.cosmos': { name:'Priya Nair',   topics:['astronomy'], e:'🔭' },
+};
+
+/* age = hours since posted; xtags = creator-chosen hashtags beyond the topic */
+const POSTS = [
+  { id:'p1',  by:'clay.by.mara',     topics:['ceramics'],             xtags:['wheelthrowing','studiolife'], age:3,   likes:812,  comments:64,  views:9400,  caption:'Trimming day. No speed-ups, no jump cuts — just the sound of the wheel and eight quiet minutes.' },
+  { id:'p2',  by:'clay.by.mara',     topics:['ceramics'],             xtags:['glazetests'],                 age:26,  likes:1400, comments:122, views:18800, caption:'Glaze test #41: “pond at dusk”. Three failed batches behind this one, and I’ll show you all three.' },
+  { id:'p3',  by:'trailmix.tom',     topics:['hiking'],               xtags:['pnw','sunrise'],              age:6,   likes:980,  comments:71,  views:12100, caption:'Sunrise from Miner’s Ridge. Waited 40 minutes for the fog to lift. Worth every one.' },
+  { id:'p4',  by:'trailmix.tom',     topics:['hiking'],               xtags:['trailreport'],                age:31,  likes:460,  comments:38,  views:6900,  caption:'Trail report: creek crossing at mile 4 is passable again. Poles recommended, boots optional, courage mandatory.' },
+  { id:'p5',  by:'midnight.noodles', topics:['cooking'],              xtags:['ramen','latenight'],          age:1.5, likes:640,  comments:87,  views:8000,  caption:'1am shoyu experiment: brown butter in the tare. The verdict may surprise you (it’s just “delicious”).' },
+  { id:'p6',  by:'midnight.noodles', topics:['cooking'],              xtags:['familyrecipes'],              age:22,  likes:2100, comments:195, views:24000, caption:'How my grandmother folds gyoza — 32 years of practice in 60 unhurried seconds.' },
+  { id:'p7',  by:'synthgarden',      topics:['synth'],                xtags:['modular'],                    age:9,   likes:720,  comments:66,  views:9800,  caption:'New patch: rain on a tin roof, but it’s a chord. Headphones strongly encouraged.' },
+  { id:'p8',  by:'synthgarden',      topics:['synth'],                xtags:['sounddesign'],                age:38,  likes:1150, comments:104, views:15400, caption:'Recorded my dishwasher, pitched it down two octaves, now it’s the bassline. Sound design is free.' },
+  { id:'p9',  by:'frame.by.frame',   topics:['film'],                 xtags:['stopmotion'],                 age:14,  likes:1320, comments:148, views:17600, caption:'Every frame of this 4-second shot took two hours. Stop-motion is a disease and I have it.' },
+  { id:'p10', by:'frame.by.frame',   topics:['film'],                 xtags:['nobudget'],                   age:44,  likes:880,  comments:59,  views:11000, caption:'Lighting a scene with one desk lamp and a cereal box. Constraints are the whole art form.' },
+  { id:'p11', by:'rooftop.roots',    topics:['gardening'],            xtags:['balconygarden'],              age:4.5, likes:540,  comments:47,  views:7200,  caption:'Week 9: the tomatoes have forgiven me. Full apology-acceptance ceremony at harvest.' },
+  { id:'p12', by:'rooftop.roots',    topics:['gardening','cooking'],  xtags:['soiltoplate'],                age:19,  likes:690,  comments:52,  views:8800,  caption:'Balcony basil → tonight’s pesto. Four floors from soil to plate.' },
+  { id:'p13', by:'wheatpaste.wren',  topics:['streetart'],            xtags:['pasteup'],                    age:11,  likes:1010, comments:93,  views:13900, caption:'New paste-up on 5th & Alder, finished 20 minutes before the rain. Ephemeral by design.' },
+  { id:'p14', by:'backyard.cosmos',  topics:['astronomy'],            xtags:['backyardastro'],              age:7.5, likes:1580, comments:176, views:21500, caption:'Saturn through a $180 telescope from a light-polluted backyard. You can still see the rings. Space doesn’t gatekeep.' },
+  { id:'p15', by:'backyard.cosmos',  topics:['astronomy','film'],     xtags:['astrophotography'],           age:33,  likes:940,  comments:81,  views:12700, caption:'Stacked 400 frames of the Moon shot on a phone. Astrophotography is patience with extra steps.' },
+  { id:'p16', by:'wheatpaste.wren',  topics:['streetart','gardening'],xtags:['mossgraffiti'],               age:27,  likes:1240, comments:115, views:16300, caption:'Moss graffiti tutorial: the only vandalism that photosynthesizes.' },
+  { id:'p17', by:'rooftop.roots',    topics:['gardening'],            xtags:['quietposting'],               age:0.5, likes:96,   comments:12,  views:1100,  caption:'Morning dew on the squash blossoms. That’s it. That’s the post.' },
+  { id:'p18', by:'frame.by.frame',   topics:['film'],                 xtags:['foley'],                      age:2.5, likes:310,  comments:41,  views:4300,  caption:'Foley secret: cornstarch in a leather pouch is perfect snow footsteps. Your ears have been lied to for decades.' },
+];
+POSTS.forEach(p => p.alltags = [...p.topics.map(t => TOPICS[t].label.replace(/\s/g,'')), ...(p.xtags || [])]);
+
+/* ---------------- state ---------------- */
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.weights){
+      s.display = Object.assign({...DEFAULT_DISPLAY}, s.display);
+      s.saved = s.saved || [];
+      return s;
+    }
+  }catch(e){}
+  return { onboarded:false, account:null, interests:[], following:[], liked:[], saved:[], weights:{...DEFAULT_W}, display:{...DEFAULT_DISPLAY} };
+}
+const state = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+/* ---------------- the algorithm (all of it) ---------------- */
+function organicScore(p){
+  const W = state.weights, rows = [];
+  if (state.following.includes(p.by))
+    rows.push({ ic:'✓', label:'You follow @' + p.by, pts:W.follow });
+  for (const t of p.topics)
+    if (state.interests.includes(t))
+      rows.push({ ic:'✓', label:'Your interest: ' + TOPICS[t].label, pts:W.interest });
+  rows.push({ ic:'✓', label:'Posted ' + ago(p.age) + ' — freshness', pts:Math.round(W.recency * Math.exp(-p.age / W.half)) });
+  return { total: rows.reduce((s,r)=>s+r.pts,0), rows };
+}
+
+/* ---------------- helpers ---------------- */
+const fmt = n => n >= 1e6 ? (n/1e6).toFixed(1)+'M'
+             : n >= 1e4 ? Math.round(n/1e3)+'K'
+             : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : ''+n;
+const ago = h => h < 1 ? Math.max(1, Math.round(h*60)) + 'm ago'
+             : h < 24 ? Math.round(h) + 'h ago'
+             : Math.round(h/24) + 'd ago';
+function rng(seed){
+  let s = 0;
+  for (const c of seed) s = (s*31 + c.charCodeAt(0)) >>> 0;
+  return () => { s = (s*1664525 + 1013904223) >>> 0; return s / 2**32; };
+}
+
+let toastTimer;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 2800);
+}
+
+function openSheet(el){ $('scrim').classList.add('on'); el.classList.add('open'); }
+function closeSheets(){
+  $('scrim').classList.remove('on');
+  document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+}
+$('scrim').onclick = closeSheets;
+
+function applyDisplay(){
+  const d = state.display;
+  $('phone').classList.toggle('no-tags',   !d.showTags);
+  $('phone').classList.toggle('no-views',  !d.showViews);
+  $('phone').classList.toggle('no-counts', !d.showCounts);
+}
+
+/* ---------------- navigation ---------------- */
+let currentPage = 'home', lastPage = 'home', viewingHandle = null, profTab = 'saved';
+function goPage(page, handle){
+  lastPage = currentPage;
+  currentPage = page;
+  viewingHandle = page === 'profile' ? (handle || null) : null;
+  $('searchpage').classList.toggle('on', page === 'search');
+  $('profilepage').classList.toggle('on', page === 'profile');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.page === page));
+  if (page === 'search'){ renderSearch($('searchbox').value); setTimeout(() => $('searchbox').focus(), 60); }
+  if (page === 'profile') renderProfile(viewingHandle);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  if (t.dataset.page === 'home' && currentPage === 'home'){ $('feed').scrollTop = 0; return; }
+  goPage(t.dataset.page);
+});
+function jumpToPost(id){
+  goPage('home');
+  if (activeTag){ activeTag = null; renderFeed(); }
+  requestAnimationFrame(() => {
+    const el = document.querySelector('.post[data-id="' + id + '"]');
+    if (el) el.scrollIntoView();
+  });
+}
+
+/* ---------------- feed rendering ---------------- */
+let rankIndex = {}, activeTag = null, lastPoolSize = 0;
+function renderFeed(){
+  const pool = activeTag ? POSTS.filter(p => p.alltags.includes(activeTag)) : POSTS;
+  lastPoolSize = pool.length;
+  const scored = pool.map(p => ({ p, s: organicScore(p) })).sort((a,b) => b.s.total - a.s.total);
+  rankIndex = {};
+  scored.forEach((x,i) => rankIndex[x.p.id] = { rank:i+1, score:x.s });
+  $('feed').innerHTML = scored.map(x => postHTML(x.p)).join('');
+  $('feed').scrollTop = 0;
+  $('rerank').style.display = 'none';
+  $('filterpill').style.display = activeTag ? 'flex' : 'none';
+  if (activeTag) $('filterlabel').textContent = '#' + activeTag + ' · ' + pool.length + (pool.length === 1 ? ' post' : ' posts');
+}
+
+function postHTML(p){
+  const c = CREATORS[p.by];
+  const t0 = p.topics[0];
+  const hue = TOPICS[t0].hue;
+  const liked = state.liked.includes(p.id);
+  const saved = state.saved.includes(p.id);
+  const following = state.following.includes(p.by);
+  const rand = rng(p.id);
+  const spriteSet = [TOPICS[t0].e, '✨', '✦'];
+  let sprites = '';
+  for (let i = 0; i < 4; i++){
+    sprites += `<span class="sprite" style="left:${(8+rand()*80).toFixed(1)}%;top:${(10+rand()*62).toFixed(1)}%;font-size:${(14+rand()*22).toFixed(0)}px;animation-duration:${(5+rand()*6).toFixed(1)}s;animation-delay:-${(rand()*6).toFixed(1)}s;opacity:${(.22+rand()*.32).toFixed(2)}">${spriteSet[i % spriteSet.length]}</span>`;
+  }
+  const tagBtns = p.alltags.map(t => `<button class="t" data-tag="${t}">#${t}</button>`).join('');
+  return `
+  <section class="post" data-id="${p.id}" data-creator="${p.by}" style="--hue:${hue}">
+    <div class="scene">
+      <i class="blob" style="width:260px;height:260px;left:-40px;top:12%;background:hsl(${hue} 70% 40%)"></i>
+      <i class="blob" style="width:220px;height:220px;right:-30px;bottom:18%;background:hsl(${(hue+60)%360} 70% 35%);animation-delay:-7s"></i>
+      ${sprites}
+      <div class="poster">${TOPICS[t0].e}</div>
+    </div>
+    <div class="shade"></div>
+    <div class="meta">
+      <div class="byline">
+        <button class="who" data-act="creator"><span class="avatar">${c.e}</span><b>@${p.by}</b></button>
+        <button class="followbtn ${following?'on':''}" data-act="follow">${following?'Following':'Follow'}</button>
+      </div>
+      <p class="caption">${p.caption}</p>
+      <div class="tags tagrow">${tagBtns}</div>
+      <div class="tags"><span>${ago(p.age)}</span><span class="views">${fmt(p.views)} views</span></div>
+    </div>
+    <div class="rail">
+      <button data-act="why" class="pavatar" aria-label="Why this post is in your feed"><span>${c.e}</span><i class="qbadge">?</i></button>
+      <button data-act="like" class="${liked?'liked':''}" aria-label="Like"><span class="ic heart">♥</span><span class="cnt">${fmt(p.likes + (liked?1:0))}</span></button>
+      <button data-act="comment" aria-label="Comments"><span class="ic">💬</span><span class="cnt">${fmt(p.comments)}</span></button>
+      <button data-act="save" class="${saved?'saved':''}" aria-label="Save"><span class="ic pin">📌</span><span>${saved?'Saved':'Save'}</span></button>
+      <button data-act="share" aria-label="Share"><span class="ic">↗</span><span>Share</span></button>
+    </div>
+  </section>`;
+}
+
+/* ---------------- feed interactions ---------------- */
+$('feed').addEventListener('click', e => {
+  const tagBtn = e.target.closest('.t[data-tag]');
+  if (tagBtn){
+    activeTag = tagBtn.dataset.tag;
+    renderFeed();
+    return;
+  }
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const sec = e.target.closest('.post');
+  const p = POSTS.find(x => x.id === sec.dataset.id);
+  switch (btn.dataset.act) {
+    case 'like': {
+      const i = state.liked.indexOf(p.id);
+      const on = i < 0;
+      if (on) state.liked.push(p.id); else state.liked.splice(i,1);
+      save();
+      btn.classList.toggle('liked', on);
+      btn.querySelector('.cnt').textContent = fmt(p.likes + (on?1:0));
+      if (on && !state.likeNoteShown){
+        state.likeNoteShown = true; save();
+        toast('Likes here are private applause — they never train a ranking model.');
+      }
+      break;
+    }
+    case 'save': {
+      const i = state.saved.indexOf(p.id);
+      const on = i < 0;
+      if (on) state.saved.push(p.id); else state.saved.splice(i,1);
+      save();
+      btn.classList.toggle('saved', on);
+      btn.querySelector('span:last-child').textContent = on ? 'Saved' : 'Save';
+      if (on && !state.saveNoteShown){
+        state.saveNoteShown = true; save();
+        toast('Saved 📌 — find it in your profile. Your collection is private.');
+      }
+      break;
+    }
+    case 'comment':
+      toast('Comments are chronological too — threaded view comes in the full build.');
+      break;
+    case 'share':
+      toast('Sharing works the boring way: a plain link, no tracking parameters.');
+      break;
+    case 'follow': {
+      const on = toggleFollow(p.by);
+      document.querySelectorAll(`.post[data-creator="${p.by}"] .followbtn`).forEach(b => {
+        b.classList.toggle('on', on);
+        b.textContent = on ? 'Following' : 'Follow';
+      });
+      toast(on ? `Following @${p.by} — they’ll outrank strangers from now on.` : `Unfollowed @${p.by}.`);
+      break;
+    }
+    case 'creator':
+      goPage('profile', p.by);
+      break;
+    case 'why':
+      openWhy(p);
+      break;
+  }
+});
+
+$('filterclear').onclick = () => { activeTag = null; renderFeed(); };
+
+function toggleFollow(h){
+  const i = state.following.indexOf(h);
+  if (i >= 0) state.following.splice(i,1); else state.following.push(h);
+  save();
+  if (state.onboarded) markDirty();
+  return i < 0;
+}
+
+function markDirty(){ $('rerank').style.display = 'block'; }
+$('rerank').onclick = () => { renderFeed(); toast('Feed re-ranked with your new inputs 🍀'); };
+
+/* ---------------- search page ---------------- */
+function creatorCardHTML(h){
+  const c = CREATORS[h];
+  const on = state.following.includes(h);
+  return `<div class="creatorcard">
+    <button class="ccmain" data-open="${h}"><span class="avatar">${c.e}</span><div><b>@${h}</b><div class="sub2">${c.name} · ${c.topics.map(t=>TOPICS[t].label).join(', ')}</div></div></button>
+    <button class="followbtn ${on?'on':''}" data-handle="${h}">${on?'Following':'Follow'}</button>
+  </div>`;
+}
+
+function renderSearch(q){
+  const ql = (q || '').trim().toLowerCase();
+  const creators = Object.keys(CREATORS).filter(h => {
+    const c = CREATORS[h];
+    return !ql || h.includes(ql) || c.name.toLowerCase().includes(ql) || c.topics.some(t => TOPICS[t].label.includes(ql));
+  });
+  const tags = [...new Set(POSTS.flatMap(p => p.alltags))].sort().filter(t => !ql || t.toLowerCase().includes(ql));
+  const posts = ql ? POSTS.filter(p => p.caption.toLowerCase().includes(ql) || p.by.includes(ql)) : [];
+  $('searchresults').innerHTML = `
+    ${creators.length ? '<h4>People</h4>' + creators.map(creatorCardHTML).join('') : ''}
+    ${tags.length ? '<h4>Hashtags</h4><div class="chips">' + tags.map(t => `<button class="chip" data-stag="${t}">#${t}</button>`).join('') + '</div>' : ''}
+    ${posts.length ? '<h4>Posts</h4>' + posts.map(p => `<button class="postrow" data-jump="${p.id}"><span class="avatar">${TOPICS[p.topics[0]].e}</span><span>${p.caption.slice(0,80)}${p.caption.length>80?'…':''}<span class="sub2"> — @${p.by}</span></span></button>`).join('') : ''}
+    ${(!creators.length && !tags.length && !posts.length) ? '<p class="sub">Nothing found. The quiet corners stay quiet. 🌾</p>' : ''}
+  `;
+}
+$('searchbox').addEventListener('input', e => renderSearch(e.target.value));
+
+$('searchresults').addEventListener('click', e => {
+  const fb = e.target.closest('.followbtn[data-handle]');
+  if (fb){
+    const on = toggleFollow(fb.dataset.handle);
+    fb.classList.toggle('on', on);
+    fb.textContent = on ? 'Following' : 'Follow';
+    return;
+  }
+  const tag = e.target.closest('[data-stag]');
+  if (tag){ activeTag = tag.dataset.stag; renderFeed(); goPage('home'); return; }
+  const row = e.target.closest('[data-jump]');
+  if (row){ jumpToPost(row.dataset.jump); return; }
+  const open = e.target.closest('[data-open]');
+  if (open) goPage('profile', open.dataset.open);
+});
+
+/* ---------------- profile page ---------------- */
+function tileHTML(p){
+  const hue = TOPICS[p.topics[0]].hue;
+  return `<button class="tile" data-jump="${p.id}" style="--hue:${hue}" aria-label="Open post"><span class="temoji">${TOPICS[p.topics[0]].e}</span><span class="tlikes cnt">♥ ${fmt(p.likes)}</span></button>`;
+}
+
+function renderProfile(handle){
+  if (handle){ // ---- creator profile (TikTok-style) ----
+    const c = CREATORS[handle];
+    const posts = POSTS.filter(p => p.by === handle);
+    const likes = posts.reduce((s,p) => s + p.likes, 0);
+    const views = posts.reduce((s,p) => s + p.views, 0);
+    const on = state.following.includes(handle);
+    $('profilepage').innerHTML = `
+      <button class="backbtn" aria-label="Back">←</button>
+      <div class="profhead">
+        <div class="bigavatar">${c.e}</div>
+        <b>@${handle}</b>
+        <div class="sub2">${c.name} · ${c.topics.map(t=>TOPICS[t].label).join(', ')}</div>
+        <div class="stats">
+          <div><b>${posts.length}</b><span>Posts</span></div>
+          <div class="cnt"><b>${fmt(likes)}</b><span>Likes</span></div>
+          <div class="views"><b>${fmt(views)}</b><span>Views</span></div>
+        </div>
+        <button class="followbtn ${on?'on':''}" data-handle="${handle}" style="margin-top:10px;padding:8px 26px;font-size:14px">${on?'Following':'Follow'}</button>
+      </div>
+      <div class="grid3">${posts.map(tileHTML).join('')}</div>
+    `;
+  } else { // ---- your profile ----
+    const a = state.account;
+    const bio = (a && a.bio) ? a.bio : '';
+    const list = (profTab === 'saved' ? state.saved : state.liked).slice().reverse().map(id => POSTS.find(p => p.id === id)).filter(Boolean);
+    $('profilepage').innerHTML = `
+      <div class="profhead">
+        <button class="profgear" id="profgear" aria-label="Settings">⚙️</button>
+        <div class="bigavatar">${LOGO_SVG}</div>
+        <b>@${a.handle}</b>
+        <div class="sub2">${a.name || 'Clover member'} · human-verified 🌱 · joined ${new Date(a.created).toLocaleDateString()}</div>
+        <div class="stats">
+          <div><b>${state.following.length}</b><span>Following</span></div>
+          <div><b>${state.liked.length}</b><span>Liked</span></div>
+          <div><b>${state.saved.length}</b><span>Saved</span></div>
+        </div>
+        <p class="bio" id="bioline">${bio ? bio.replace(/</g,'&lt;') : 'Tap to add a bio ✏️'}</p>
+      </div>
+      <div class="ptabs">
+        <button class="ptab ${profTab==='saved'?'on':''}" data-ptab="saved">📌 Saved</button>
+        <button class="ptab ${profTab==='liked'?'on':''}" data-ptab="liked">♥ Liked</button>
+      </div>
+      <div class="grid3">${list.length ? list.map(tileHTML).join('')
+        : `<p class="gridempty">${profTab==='saved' ? 'Nothing saved yet — tap 📌 on any post to keep it here. Your collection is private.' : 'No likes yet — hearts you give live here, and only you can see them.'}</p>`}</div>
+    `;
+  }
+}
+
+$('profilepage').addEventListener('click', e => {
+  if (e.target.closest('#profgear')){ openSettings(); return; }
+  if (e.target.closest('.backbtn')){ goPage(lastPage === 'profile' ? 'home' : lastPage); return; }
+  const pt = e.target.closest('.ptab');
+  if (pt){ profTab = pt.dataset.ptab; renderProfile(null); return; }
+  const fb = e.target.closest('.followbtn[data-handle]');
+  if (fb){ toggleFollow(fb.dataset.handle); renderProfile(viewingHandle); return; }
+  const t = e.target.closest('[data-jump]');
+  if (t){ jumpToPost(t.dataset.jump); return; }
+  if (e.target.closest('#bioline')){
+    const cur = (state.account.bio || '');
+    $('bioline').outerHTML = `<div id="bioedit" style="display:flex;gap:8px;margin-top:8px;justify-content:center"><input id="bioinput" maxlength="80" placeholder="Say something small and true"><button class="chip" id="biosave">Save</button></div>`;
+    $('bioinput').value = cur;
+    $('bioinput').focus();
+    const commit = () => { state.account.bio = $('bioinput').value.trim(); save(); renderProfile(null); };
+    $('biosave').onclick = commit;
+    $('bioinput').onkeydown = ev => { if (ev.key === 'Enter') commit(); };
+  }
+});
+
+/* ---------------- why sheet ---------------- */
+function openWhy(p){
+  const info = rankIndex[p.id];
+  const s = info.score;
+  const max = Math.max(1, ...s.rows.map(r => r.pts));
+  $('whysheet').innerHTML = `
+    <h3 style="display:flex;align-items:center;gap:8px"><span class="avatar" style="width:28px;height:28px;font-size:14px">${CREATORS[p.by].e}</span>Why you’re seeing this</h3>
+    <p class="sub">@${p.by} · ranked #${info.rank} of ${lastPoolSize} ${activeTag ? 'in #' + activeTag : 'in your feed'}</p>
+    ${s.rows.map(r => `
+      <div class="whyrow">
+        <div class="rowline"><span>${r.ic}</span><span>${r.label}</span><span class="pts">+${r.pts}</span></div>
+        <div class="bar" style="width:${Math.max(4, r.pts/max*100).toFixed(0)}%"></div>
+      </div>`).join('')}
+    <div class="rowline total"><span>Total</span><span class="pts">${Math.round(s.total)}</span></div>
+    <div class="never"><b>Never measured, ever:</b> watch time · rewatch loops · pause-and-stare · outrage prediction · paid reach · inferred demographics</div>
+    <p class="sub">Same inputs, same feed — every position is auditable. Adjust the weights yourself in ⚙️.</p>
+  `;
+  openSheet($('whysheet'));
+}
+
+/* ---------------- settings sheet ---------------- */
+const sliderHTML = (label, key, min, max, val) =>
+  `<label class="sliderrow"><span>${label}</span><output id="out-${key}">${val}</output><input type="range" min="${min}" max="${max}" value="${val}" data-w="${key}"></label>`;
+const switchHTML = (label, key, on) =>
+  `<label class="switchrow"><span>${label}</span><input type="checkbox" data-display="${key}" ${on?'checked':''}></label>`;
+
+function openSettings(){
+  const W = state.weights, d = state.display, a = state.account;
+  $('settingssheet').innerHTML = `
+    <h3>⚙️ Settings</h3>
+    ${a ? `<h4>Account</h4>
+    <div class="creatorcard"><span class="avatar">🍀</span><div><b>@${a.handle}</b>
+      <div class="sub2">${a.name || 'Clover member'} · joined ${new Date(a.created).toLocaleDateString()} · human-verified</div>
+      <div class="sub2">signup proof-of-work: nonce ${a.pow.nonce.toLocaleString()} · ${a.pow.hash.slice(0,12)}…</div>
+    </div></div>` : ''}
+    <h4>Display</h4>
+    ${switchHTML('Show hashtags', 'showTags', d.showTags)}
+    ${switchHTML('Show view counts', 'showViews', d.showViews)}
+    ${switchHTML('Show like & comment counts', 'showCounts', d.showCounts)}
+    <h4>Your algorithm</h4>
+    <p class="sub">These four dials are the entire ranking system. Nothing is hidden behind them.</p>
+    ${sliderHTML('Follow boost', 'follow', 0, 100, W.follow)}
+    ${sliderHTML('Interest boost (per match)', 'interest', 0, 50, W.interest)}
+    ${sliderHTML('Freshness weight', 'recency', 0, 100, W.recency)}
+    ${sliderHTML('Freshness half-life (hours)', 'half', 2, 48, W.half)}
+    <h4>Interests</h4>
+    <div class="chips">${Object.keys(TOPICS).map(t =>
+      `<button class="chip ${state.interests.includes(t)?'on':''}" data-topic="${t}">${TOPICS[t].e} ${TOPICS[t].label}</button>`).join('')}</div>
+    <h4>Following (${state.following.length})</h4>
+    ${state.following.length
+      ? state.following.map(h => `<div class="creatorcard"><span class="avatar">${CREATORS[h].e}</span><div><b>@${h}</b><div class="sub2">${CREATORS[h].name}</div></div><button class="followbtn on" data-handle="${h}">Following</button></div>`).join('')
+      : '<p class="sub">Nobody yet — your feed is pure freshness + interests.</p>'}
+    <p class="sub" style="margin-top:14px">Clover is a single-file demo. Everything is simulated locally in your browser — nothing is uploaded, tracked, or sold.</p>
+    <button id="resetbtn" class="chip">Reset demo</button>
+  `;
+  openSheet($('settingssheet'));
+}
+
+$('settingssheet').addEventListener('input', e => {
+  const w = e.target.closest('input[data-w]');
+  if (w){
+    state.weights[w.dataset.w] = +w.value;
+    $('out-' + w.dataset.w).textContent = w.value;
+    save();
+    markDirty();
+    return;
+  }
+  const sw = e.target.closest('input[data-display]');
+  if (sw){
+    state.display[sw.dataset.display] = sw.checked;
+    save();
+    applyDisplay();
+  }
+});
+
+$('settingssheet').addEventListener('click', e => {
+  const chip = e.target.closest('.chip[data-topic]');
+  if (chip){
+    const t = chip.dataset.topic;
+    const i = state.interests.indexOf(t);
+    if (i >= 0){ state.interests.splice(i,1); chip.classList.remove('on'); }
+    else { state.interests.push(t); chip.classList.add('on'); }
+    save(); markDirty();
+    return;
+  }
+  const fb = e.target.closest('.followbtn[data-handle]');
+  if (fb){ toggleFollow(fb.dataset.handle); openSettings(); return; }
+  if (e.target.closest('#resetbtn')){ localStorage.removeItem(KEY); location.reload(); }
+});
+
+$('gear').onclick = openSettings;
+
+/* ---------------- bot-proof signup ---------------- */
+const PLANTS = ['🌱','🌿','🍀','🌵','🌻','🌸'];
+const DECOYS = ['🪨','⚙️','📎','💡','🧲','🔋','🖇️','🥌','🧊','🔩'];
+let challengeSet = [], ob0ShownAt = 0;
+
+function buildChallenge(){
+  const pick = (arr, n) => {
+    const c = [...arr], out = [];
+    while (out.length < n) out.push(c.splice(Math.floor(Math.random()*c.length), 1)[0]);
+    return out;
+  };
+  challengeSet = [
+    ...pick(PLANTS, 3).map(e => ({ e, plant:true, sel:false })),
+    ...pick(DECOYS, 6).map(e => ({ e, plant:false, sel:false })),
+  ].sort(() => Math.random() - .5);
+  $('grid9').innerHTML = challengeSet.map((c,i) =>
+    `<button type="button" class="gcell" data-i="${i}" aria-label="challenge option">${c.e}</button>`).join('');
+}
+$('grid9').addEventListener('click', e => {
+  const cell = e.target.closest('.gcell');
+  if (!cell) return;
+  const c = challengeSet[+cell.dataset.i];
+  c.sel = !c.sel;
+  cell.classList.toggle('sel', c.sel);
+});
+
+/* Real proof-of-work (Hashcash-style): find a nonce whose SHA-256 starts
+   with `bits` zero bits. Cheap for one human, expensive for a bot farm. */
+async function proofOfWork(input, bits, onProgress){
+  const enc = new TextEncoder();
+  const shift = 32 - bits;
+  if (crypto && crypto.subtle){
+    for (let nonce = 0; ; nonce++){
+      const buf = await crypto.subtle.digest('SHA-256', enc.encode(input + ':' + nonce));
+      if (new DataView(buf).getUint32(0) >>> shift === 0){
+        const hash = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+        return { nonce, hash, bits };
+      }
+      if (nonce % 500 === 0){ onProgress(nonce); await new Promise(r => setTimeout(r)); }
+    }
+  }
+  // fallback for non-secure contexts: FNV-1a (demo only)
+  for (let nonce = 0; ; nonce++){
+    let h = 0x811c9dc5;
+    const s = input + ':' + nonce;
+    for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    if (h >>> shift === 0) return { nonce, hash: h.toString(16).padStart(8,'0'), bits };
+    if (nonce % 5000 === 0){ onProgress(nonce); await new Promise(r => setTimeout(r)); }
+  }
+}
+
+let signingUp = false;
+$('signupform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (signingUp) return;
+  const err = m => { $('sperr').textContent = m; };
+  err('');
+
+  // 1. honeypot — invisible field a human can't have filled
+  if ($('f-website').value){ err('Bot check failed.'); return; }
+  // 2. timing floor — humans don't complete a form in under 4 seconds
+  if (Date.now() - ob0ShownAt < 4000){ err('That was superhumanly fast — bots do that. Take a breath and try again.'); return; }
+  // 3. field validation
+  const name = $('f-name').value.trim();
+  const handle = $('f-handle').value.trim().toLowerCase();
+  if (!/^[a-z0-9.]{3,20}$/.test(handle)){ err('Handle must be 3–20 characters: a–z, 0–9, dots.'); return; }
+  if (!/.+@.+\..+/.test($('f-email').value.trim())){ err('That email doesn’t look right.'); return; }
+  if ($('f-pass').value.length < 8){ err('Password needs at least 8 characters.'); return; }
+  // 4. human challenge — exactly the three growing things
+  const ok = challengeSet.every(c => c.sel === c.plant);
+  if (!ok){ err('Hmm — that’s not quite the three growing things. Try again.'); buildChallenge(); return; }
+
+  // 5. proof-of-work — makes mass account creation computationally expensive
+  signingUp = true;
+  $('signupbtn').disabled = true;
+  $('powbox').style.display = 'block';
+  const pow = await proofOfWork(handle, 15, n => { $('powcount').textContent = n.toLocaleString(); });
+  $('powcount').textContent = pow.nonce.toLocaleString() + ' — solved: ' + pow.hash.slice(0,12) + '…';
+
+  state.account = { name, handle, bio:'', created: new Date().toISOString(), pow: { nonce: pow.nonce, hash: pow.hash, bits: pow.bits } };
+  save();
+  setTimeout(() => {
+    $('ob0').classList.remove('on');
+    $('ob1').classList.add('on');
+  }, 900);
+});
+
+/* ---------------- onboarding steps 1–2 ---------------- */
+function buildOnboard(){
+  buildChallenge();
+  ob0ShownAt = Date.now();
+  $('obchips').innerHTML = Object.keys(TOPICS).map(t =>
+    `<button class="chip" data-topic="${t}">${TOPICS[t].e} ${TOPICS[t].label}</button>`).join('');
+  $('obchips').onclick = e => {
+    const c = e.target.closest('.chip');
+    if (!c) return;
+    const t = c.dataset.topic;
+    const i = state.interests.indexOf(t);
+    if (i >= 0){ state.interests.splice(i,1); c.classList.remove('on'); }
+    else { state.interests.push(t); c.classList.add('on'); }
+    $('ob1next').disabled = state.interests.length < 3;
+  };
+  $('ob1next').onclick = () => {
+    save();
+    $('ob1').classList.remove('on');
+    $('ob2').classList.add('on');
+    buildCreatorList();
+  };
+  $('ob2start').onclick = () => {
+    state.onboarded = true;
+    save();
+    $('onboard').style.display = 'none';
+    $('whoami').textContent = '@' + state.account.handle;
+    renderFeed();
+    toast('Welcome to your lucky patch, @' + state.account.handle + ' 🍀 Tap a creator’s picture to see exactly why each post is in your feed.');
+  };
+}
+
+function buildCreatorList(){
+  const overlap = h => CREATORS[h].topics.filter(t => state.interests.includes(t)).length;
+  const handles = Object.keys(CREATORS).sort((a,b) => overlap(b) - overlap(a));
+  $('obcreators').innerHTML = handles.map(h => {
+    const c = CREATORS[h];
+    const match = overlap(h) > 0;
+    return `<div class="creatorcard"><span class="avatar">${c.e}</span><div><b>@${h}</b><div class="sub2">${c.name} · ${c.topics.map(t=>TOPICS[t].label).join(', ')}${match?' · matches your interests':''}</div></div><button class="followbtn" data-handle="${h}">Follow</button></div>`;
+  }).join('');
+  $('obcreators').onclick = e => {
+    const b = e.target.closest('.followbtn');
+    if (!b) return;
+    const on = toggleFollow(b.dataset.handle);
+    b.classList.toggle('on', on);
+    b.textContent = on ? 'Following' : 'Follow';
+  };
+}
+
+/* ---------------- init ---------------- */
+applyDisplay();
+if (state.onboarded){
+  $('onboard').style.display = 'none';
+  if (state.account) $('whoami').textContent = '@' + state.account.handle;
+  renderFeed();
+} else {
+  buildOnboard();
+}
+</script>
+</body>
+</html>
